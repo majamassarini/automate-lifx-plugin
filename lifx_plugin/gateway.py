@@ -82,7 +82,7 @@ class Gateway(home.protocol.Gateway):
         while True:
             on_con_lost = loop.create_future()
             try:
-                (self._transport, self._protocol) = (
+                self._transport, self._protocol = (
                     await loop.create_datagram_endpoint(
                         lambda: self._client(
                             on_con_lost,
