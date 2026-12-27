@@ -3,51 +3,58 @@
 [![codecov](https://codecov.io/gh/majamassarini/automate-lifx-plugin/branch/main/graph/badge.svg)](https://codecov.io/gh/majamassarini/automate-lifx-plugin)
 [![Documentation Status](https://readthedocs.org/projects/automate-lifx-plugin/badge/?version=latest)](https://automate-lifx-plugin.readthedocs.io/en/latest/?badge=latest)
 
-The **Lifx** plugin for the [automate-home project](https://github.com/majamassarini/automate-home).
+The **LIFX** plugin for [automate-home](https://github.com/majamassarini/automate-home):
+it drives LIFX bulbs over the local network, with
+[lifx-lib](https://github.com/majamassarini/lifx-lib).
 
-## Yaml examples of usage
+## Installation
 
-Trigger and commands for a [indoor hue light model](https://automate-home.readthedocs.io/en/latest/appliances.html#light-indoor-hue-appliance).
+```shell
+pip install automate-lifx-plugin
+```
+
+automate-home's brain loads it when its `configuration.ini` has a
+`[lifx]` section.
+
+## Example
+
+An [indoor hue light](https://automate-home.readthedocs.io/en/latest/appliances.html#lightindoorhue) on a LIFX bulb:
+one performer reads the bulb's state, so a change made from the LIFX app
+is seen too; another sends it its colour and brightness.
+
 ```yaml
-- !Performer
-  name: "lifx state"
-  for appliance: "an indoor hue light"
+- kind: appliance
+  name: "bedroom light"
+  type: light.indoor.hue
+  collection: Lights
+  events: []
+
+- kind: performer
+  name: "bedroom light state"
+  for appliance: "bedroom light"
   commands: []
   triggers:
     - !lifx_plugin.trigger.State
-      addresses: [["172.31.10.245", 56700]]
+      addresses: [["192.168.1.45", 56700]]
       events: []
 
-
-- !Performer
-  name: "set color command"
-  for appliance: "an indoor hue light"
+- kind: performer
+  name: "bedroom light colour"
+  for appliance: "bedroom light"
   commands:
-    - !lifx_plugin.command.SetColor { addresses: [ [ "172.31.10.245", 56700 ] ] }
-  triggers: [ ]
-
-
-- !Performer
-  name: "start show command"
-  for appliance: "an indoor hue light"
-  commands:
-    - !lifx_plugin.command.SetWaveform { addresses: [ [ "172.31.10.245", 56700 ] ] }
-  triggers: [ ]
-
-
-- !Performer
-  name: "adjust lifx brightness through a knx dimming button"
-  for appliance: "an indoor hue light"
-  commands:
-    - !lifx_plugin.command.SetColor {addresses: [["172.31.10.245", 56700]]}
-  triggers:
-    - !knx_plugin.trigger.dpt_control_dimming.BrightnessStep {addresses: [0x0C07]}
+    - !lifx_plugin.command.SetColor
+      addresses: [["192.168.1.45", 56700]]
+  triggers: []
 ```
 
 ## Documentation
 
-* [automate-home protocol commands/triggers chapter](https://automate-home.readthedocs.io/en/latest/performer.html)
-* [automate-lifx-plugin documentation](https://automate-lifx-plugin.readthedocs.io/en/latest/?badge=latest)
+- [Performers](https://automate-home.readthedocs.io/en/latest/concepts/wiring.html#performers): how protocol
+  triggers and commands connect devices to appliances
+- [Appliance reference](https://automate-home.readthedocs.io/en/latest/appliances.html): every appliance type, its
+  events and its states
+- [automate-lifx-plugin](https://automate-lifx-plugin.readthedocs.io/en/latest/):
+  every LIFX trigger and command
 
 ## Contributing
 
