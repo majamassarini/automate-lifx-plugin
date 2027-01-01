@@ -19,8 +19,9 @@ automate-home's brain loads it when its `configuration.ini` has a
 ## Example
 
 An [indoor hue light](https://automate-home.readthedocs.io/en/latest/appliances.html#lightindoorhue) on a LIFX bulb:
-one performer reads the bulb's state, so a change made from the LIFX app
-is seen too; another sends it its colour and brightness.
+an input performer reads the bulb's state, so a change made from the
+LIFX app is seen too; the main performer sends it its colour and
+brightness when they change.
 
 ```yaml
 - kind: appliance
@@ -31,6 +32,7 @@ is seen too; another sends it its colour and brightness.
 
 - kind: performer
   name: "bedroom light state"
+  role: input
   for appliance: "bedroom light"
   commands: []
   triggers:
@@ -40,12 +42,23 @@ is seen too; another sends it its colour and brightness.
 
 - kind: performer
   name: "bedroom light colour"
+  role: main
   for appliance: "bedroom light"
   commands:
-    - !lifx_plugin.command.SetColor
+    - !lifx_plugin.command.SetColorChanged
       addresses: [["192.168.1.45", 56700]]
   triggers: []
 ```
+
+## Commands and roles
+
+The main performer runs on every change of the appliance, so it takes the
+commands that send only what changed: `SetColorChanged` (the colour, when
+it changes or the bulb turns on) and `SetWaveformChanged` (the waveform,
+when it changes or the light starts showing). `SetColor` (while on) and
+`SetWaveform` (while showing) send every time they run: use them in an
+action performer, e.g. to send the values again once a bulb has booted
+([Designing performers](https://automate-home.readthedocs.io/en/latest/concepts/designing_performers.html)).
 
 ## Documentation
 
