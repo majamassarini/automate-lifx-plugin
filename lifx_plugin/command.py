@@ -144,3 +144,138 @@ class SetWaveform(Parent):
             self.state.skew_ratio = self.State["fields"]["skew_ratio"]
             result = self.execute()
         return result
+
+
+def _color(state: Mixin) -> tuple:
+    """The color SetColor sends for an appliance that is on: the show's
+    starting color while showing, the state's own color otherwise.
+
+    >>> import home
+    >>> light = home.appliance.light
+    >>> on = light.indoor.hue.state.off.State().next(light.event.brightness.Event(30))
+    >>> on = on.next(light.indoor.dimmerable.event.forced.Event.On)
+    >>> _color(on) == (on.temperature, on.hue, on.saturation, 30)
+    True
+    """
+    if state.is_showing:
+        return (
+            state.temperature,
+            state.starting_hue,
+            state.starting_saturation,
+            state.starting_brightness,
+        )
+    return (state.temperature, state.hue, state.saturation, state.brightness)
+
+
+def _waveform(state: Mixin) -> tuple:
+    """The waveform SetWaveform sends for an appliance that is showing.
+
+    >>> import home
+    >>> light = home.appliance.light
+    >>> show = light.indoor.hue.state.off.State().next(light.event.show.cycles.Event(5))
+    >>> show = show.next(light.indoor.dimmerable.event.forced.Event.Show)
+    >>> _waveform(show)[4]
+    5
+    """
+    return (
+        state.temperature,
+        state.ending_hue,
+        state.ending_saturation,
+        state.ending_brightness,
+        state.cycles,
+        state.period,
+        state.waveform,
+    )
+
+
+class SetColorChanged(SetColor):
+    """Set the color only when the light turns on or the color it would
+    show changes while it is on. Unlike ``SetColor``, a performer running
+    again for an event that changes neither sends nothing.
+
+    >>> import home
+    >>> import lifx_plugin
+    >>> light = home.appliance.light
+    >>> off = light.indoor.hue.state.off.State().next(light.event.brightness.Event(30))
+    >>> on = off.next(light.indoor.dimmerable.event.forced.Event.On)
+    >>> command = SetColorChanged.make([["172.31.10.245", 56700], ])
+
+    It sets the color when the light turns on,
+
+    >>> "brightness: 30" in str(lifx_plugin.Description.make_from(command.make_msgs_from(off, on)[0]))
+    True
+
+    and when the color changes while it is on,
+
+    >>> dimmer = on.next(light.event.brightness.Event(20))
+    >>> "brightness: 20" in str(lifx_plugin.Description.make_from(command.make_msgs_from(on, dimmer)[0]))
+    True
+
+    but not again for the same color, nor when it turns off.
+
+    >>> command.make_msgs_from(on, on)
+    []
+    >>> command.make_msgs_from(on, off)
+    []
+    """
+
+    def make_msgs_from(
+        self,
+        old_state: Mixin,
+        new_state: Mixin,
+    ):
+        result = []
+        if new_state.is_on and (
+            not old_state.is_on or _color(old_state) != _color(new_state)
+        ):
+            result = super(SetColorChanged, self).make_msgs_from(
+                old_state, new_state
+            )
+        return result
+
+
+class SetWaveformChanged(SetWaveform):
+    """Set the waveform only when the light starts showing or the waveform
+    changes while it shows. Unlike ``SetWaveform``, a performer running
+    again for an event that changes neither sends nothing.
+
+    >>> import home
+    >>> import lifx_plugin
+    >>> light = home.appliance.light
+    >>> off = light.indoor.hue.state.off.State().next(light.event.show.ending_brightness.Event(80))
+    >>> show = off.next(light.indoor.dimmerable.event.forced.Event.Show)
+    >>> command = SetWaveformChanged.make([["172.31.10.245", 56700], ])
+
+    It sets the waveform when the light starts showing,
+
+    >>> "brightness: 80" in str(lifx_plugin.Description.make_from(command.make_msgs_from(off, show)[0]))
+    True
+
+    and when the waveform changes while it shows,
+
+    >>> longer = show.next(light.event.show.cycles.Event(60))
+    >>> len(command.make_msgs_from(show, longer))
+    1
+
+    but not again for the same waveform, nor when it stops showing.
+
+    >>> command.make_msgs_from(show, show)
+    []
+    >>> command.make_msgs_from(show, off)
+    []
+    """
+
+    def make_msgs_from(
+        self,
+        old_state: Mixin,
+        new_state: Mixin,
+    ):
+        result = []
+        if new_state.is_showing and (
+            not old_state.is_showing
+            or _waveform(old_state) != _waveform(new_state)
+        ):
+            result = super(SetWaveformChanged, self).make_msgs_from(
+                old_state, new_state
+            )
+        return result
